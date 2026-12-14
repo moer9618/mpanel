@@ -154,3 +154,12 @@ node web/test/i18n.test.mjs  # i18n dictionary consistency check
   `sh -c` command construction is injection-hardened
 - WAF/GeoIP: pure-Go rule engine; GeoIP uses the free db-ip.com country
   database (CSV → nginx geo format + binary-searched IP ranges)
+
+## Acknowledgments
+
+Thanks to [Devin](https://devin.ai) (Cognition AI) for providing free
+AI coding models that empower developers without a professional
+programming background to turn ideas into working software.
+Most of this project's code was generated with the assistance of an AI
+coding agent powered by the SWE-2 Flash model, with human developers
+responsible for requirements, decisions, and quality assurance.

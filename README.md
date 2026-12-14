@@ -125,3 +125,10 @@ node --check web/js/*.js # 前端语法检查
 - SSH 配置：同上策略（备份 + `sshd -t` + 自动回滚，防锁死）
 - 包管理：apt/dnf/yum/apk 四后端统一抽象，`sh -c` 命令构造有注入防护
 - WAF/GeoIP：纯 Go 规则引擎；GeoIP 使用 db-ip.com 免费国家库（CSV → nginx geo 格式 + IP 段二分查找）
+
+## 致谢
+
+感谢 [Devin](https://devin.ai)（Cognition AI）提供的免费 AI 编程模型，
+让没有专业编程背景的开发者也能把想法变成可运行的软件。
+本项目绝大部分代码由 AI 编程助手在 SWE-2 Flash 模型下辅助生成，
+人类开发者负责需求定义、方案决策与质量把关。
