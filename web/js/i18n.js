@@ -82,6 +82,8 @@ const I18N = {
     '使用': 'Use', '日志': 'Log', '属性': 'Info', '备份': 'Backup',
     '运行中': 'Running', '已停止': 'Stopped', '未安装': 'Not Installed',
     '已安装': 'Installed', '已安装（SDK）': 'Installed (SDK)', '安装系统版': 'Install System Package',
+    'SDK 运行时': 'SDK Runtime', '项目级运行时': 'Project Runtime', '配置': 'Configure',
+    '该软件通过项目 SDK 安装，仅注入对应项目进程的 PATH，不是系统级服务——运行/重启请在「项目管理」中操作使用它的项目。': 'Installed via project SDK; only injected into the PATH of projects using it, not a system service — start/stop it from "Projects" for the projects that use it.',
     '安装中': 'Installing', '安装失败': 'Install Failed',
     '加载中': 'Loading', '暂无数据': 'No Data', '空目录': 'Empty Directory',
     '没有匹配的文件': 'No matching files', '没有匹配的键': 'No matching keys',

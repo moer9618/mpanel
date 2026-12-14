@@ -176,7 +176,7 @@ const SoftPage = {
         <div class="soft-actions">
           ${btn}
           <button class="btn btn-sm" data-log="${sw.id}">日志</button>
-          ${sw.id === 'nginx' && sw.installed ? '<button class="btn btn-sm" data-nginxconf="1">配置</button>' : ''}
+          ${sw.id === 'nginx' && (sw.installed || sw.sdk_version) ? '<button class="btn btn-sm" data-nginxconf="1">配置</button>' : ''}
         </div>
       </div>
     </div>`;

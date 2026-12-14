@@ -399,11 +399,12 @@ func (m *Manager) List() []map[string]interface{} {
 			}
 		}
 		m.mu.Unlock()
+		sdkType := sdkTypeByID[sw.ID]
 		out = append(out, map[string]interface{}{
 			"id": sw.ID, "name": sw.Name, "desc": sw.Desc, "icon": sw.Icon,
 			"installed": installed, "version": version, "pm": m.PM,
-			"sdk_version": sdkVer,
-			"task":        ts,
+			"sdk_version": sdkVer, "sdk_type": sdkType,
+			"task": ts,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i]["name"].(string) < out[j]["name"].(string) })

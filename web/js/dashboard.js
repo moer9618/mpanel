@@ -469,8 +469,8 @@ const DashboardPage = {
   selectedSofts() {
     const raw = localStorage.getItem('dash.softwares');
     if (raw === null) {
-      // 未配置过：默认取前 6 个已安装
-      return (this._softList || []).filter(s => s.installed).slice(0, 6).map(s => s.id);
+      // 未配置过：默认取前 6 个已安装（含 SDK 运行时）
+      return (this._softList || []).filter(s => s.installed || s.sdk_version).slice(0, 6).map(s => s.id);
     }
     try { return JSON.parse(raw); } catch (e) { return []; }
   },
@@ -480,7 +480,7 @@ const DashboardPage = {
     if (!el) return;
     const items = this.selectedSofts()
       .map(id => (this._softList || []).find(s => s.id === id))
-      .filter(s => s && s.installed);
+      .filter(s => s && (s.installed || s.sdk_version));
     // 应用用户拖拽出来的自定义顺序（未排序的排在后面）
     let order = [];
     try { order = JSON.parse(localStorage.getItem('dash.soft.order') || '[]'); } catch (e) { /* ignore */ }
@@ -561,7 +561,7 @@ const DashboardPage = {
     wrap.innerHTML = '<div class="ldg" style="padding:16px;text-align:center">加载中…</div>';
     openModal(`${sw.name} 管理`, wrap, true);
 
-    let unit = null, running = false;
+    let unit = null, running = false, sdkInfo = null;
     try {
       const [svcs, ports] = await Promise.all([
         API.get('/services').catch(() => []),
@@ -576,16 +576,35 @@ const DashboardPage = {
       running = (this.SOFT_PORTS[sw.id] || []).some(p => ps.has(p));
       if (sw.id === 'mysql') running = !!(this._procNames && this._procNames.has('mysqld'));
       else if (sw.id === 'mariadb') running = !!(this._procNames && this._procNames.has('mariadbd'));
+      // 仅 SDK 安装的运行时：拉取已装版本列表用于管理面板
+      if (!sw.installed && sw.sdk_version && sw.sdk_type) {
+        sdkInfo = await API.get('/sdk?type=' + sw.sdk_type).catch(() => null);
+      }
     } catch (e) { /* ignore */ }
-    this.renderSoftModal(wrap, sw, unit, running);
+    this.renderSoftModal(wrap, sw, unit, running, sdkInfo);
   },
 
-  renderSoftModal(wrap, sw, unit, running) {
+  renderSoftModal(wrap, sw, unit, running, sdkInfo) {
     const ports = this.SOFT_PORTS[sw.id] || [];
-    const status = !ports.length
-      ? '<span class="pill muted">已安装</span>'
-      : running ? '<span class="pill ok">运行中</span>' : '<span class="pill warn">未运行</span>';
-    const unitHtml = unit ? `
+    const sdkOnly = !sw.installed && !!sw.sdk_version;
+    const status = sdkOnly
+      ? (running ? '<span class="pill ok">运行中</span>' : '<span class="pill info">已安装（SDK）</span>')
+      : !ports.length
+        ? '<span class="pill muted">已安装</span>'
+        : running ? '<span class="pill ok">运行中</span>' : '<span class="pill warn">未运行</span>';
+    let unitHtml;
+    if (sdkOnly) {
+      const vers = (sdkInfo && sdkInfo.installed) || [];
+      const verPills = vers.length
+        ? vers.map(v => `<span class="pill ok" style="margin:0 4px 4px 0">${esc(v)}</span>`).join('')
+        : `<span class="pill ok">${esc(sw.sdk_version)}</span>`;
+      unitHtml = `
+        <div class="setting-item"><div class="setting-text"><div class="setting-name">SDK 运行时</div>
+          <div class="setting-desc"><span>项目级运行时</span> · <span class="mono">sdks/${esc(sw.sdk_type) || ''}/</span></div></div>
+          <div>${verPills}</div></div>
+        <div class="muted" style="padding:2px 0 10px;font-size:12.5px">该软件通过项目 SDK 安装，仅注入对应项目进程的 PATH，不是系统级服务——运行/重启请在「项目管理」中操作使用它的项目。</div>`;
+    } else {
+      unitHtml = unit ? `
       <div class="setting-item"><div class="setting-text"><div class="setting-name">系统服务</div>
         <div class="setting-desc mono">${esc(unit.name)} · ${esc(unit.active)}${unit.sub ? '/' + esc(unit.sub) : ''}</div></div>
         <div class="setting-segment">
@@ -596,15 +615,18 @@ const DashboardPage = {
           <button class="btn btn-sm" data-sact="reload">重载</button>
         </div></div>`
       : '<div class="muted" style="padding:10px 0">未找到对应的 systemd 服务（可能未作为服务安装）</div>';
+    }
     wrap.innerHTML = `
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
         <img src="icons/${esc(sw.icon)}.svg" width="36" height="36" alt="">
         <div style="min-width:0"><div style="font-size:15px;font-weight:600">${esc(sw.name)}</div>
-          <div class="muted fs12">${esc(sw.desc || '')}${sw.version ? ' · ' + esc(sw.version) : ''}</div></div>
+          <div class="muted fs12">${esc(sw.desc || '')}${sw.version ? ' · ' + esc(sw.version) : (sw.sdk_version ? ' · SDK ' + esc(sw.sdk_version) : '')}</div></div>
         <span class="flex1"></span>${status}
       </div>
       ${unitHtml}
       <div class="setting-actions">
+        ${sw.id === 'nginx' && (sw.installed || sw.sdk_version) ? '<button class="btn" id="swm-nginxconf">配置</button>' : ''}
+        ${sdkOnly ? '<button class="btn" id="swm-proj">项目管理</button>' : ''}
         <button class="btn" id="swm-store">软件商店</button>
         <button class="btn btn-primary" id="swm-close">关闭</button>
       </div>`;
@@ -618,15 +640,30 @@ const DashboardPage = {
         b.disabled = false;
         const svcs = await API.get('/services').catch(() => []);
         const u2 = (svcs || []).find(s => s.name === unit.name);
-        if (u2) { unit = u2; this.renderSoftModal(wrap, sw, unit, running); }
+        if (u2) { unit = u2; this.renderSoftModal(wrap, sw, unit, running, sdkInfo); }
       };
     });
+    const nc = wrap.querySelector('#swm-nginxconf');
+    if (nc) nc.onclick = async () => {
+      try {
+        const d = await API.get('/softwares/nginx/conf');
+        codeModal('Nginx 配置（' + d.path + '）', d.content, async (content) => {
+          try {
+            await API.put('/softwares/nginx/conf', { content });
+            toast('配置已保存并通过校验');
+            closeModal();
+          } catch (e) { toast(e.message, false); }
+        });
+      } catch (e) { toast(e.message, false); }
+    };
+    const pj = wrap.querySelector('#swm-proj');
+    if (pj) pj.onclick = () => { closeModal(); navTo('projects'); };
     wrap.querySelector('#swm-store').onclick = () => { closeModal(); navTo('softwares'); };
     wrap.querySelector('#swm-close').onclick = closeModal;
   },
 
   manageSoftwares() {
-    const installed = (this._softList || []).filter(s => s.installed);
+    const installed = (this._softList || []).filter(s => s.installed || s.sdk_version);
     if (!installed.length) { toast('没有已安装的软件', false); return; }
     const cur = new Set(this.selectedSofts());
     const wrap = document.createElement('div');
