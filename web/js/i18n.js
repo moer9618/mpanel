@@ -103,7 +103,7 @@ const I18N = {
     '项目': 'Project', '技术栈': 'Stack', '功能': 'Features',
     '主机名': 'Hostname', '操作系统': 'OS', '内核': 'Kernel', '架构': 'Arch',
     '物理内存': 'Memory', '运行时间': 'Uptime', '启动时间': 'Boot Time',
-    '内存%': 'Mem%', 'CPU%': 'CPU%',
+    '内存%': 'Mem%',
     '硬件': 'Hardware', '负载': 'Load', '进程': 'Procs',
     // ---- 批量补充：各页面按钮/表头/状态/描述 ----
     '管理已安装软件': 'Manage Software', '系统服务': 'System Service', '已保存': 'Saved',
@@ -314,7 +314,7 @@ const I18N = {
       'CC 防御': 'CC Defense', '请求速率': 'Request Rate', '自动封禁': 'Auto Ban', '封禁时长': 'Ban Duration',
       '黑名单': 'Blacklist', '白名单': 'Whitelist',
       '个 IP': ' IPs', '最近拦截事件': 'Recent Blocked', '暂无记录': 'No records',
-      'IP': 'IP', '请求路径': 'Path', '状态码': 'Status', '路径': 'Path', '次数': 'Count',
+      '请求路径': 'Path', '状态码': 'Status', '路径': 'Path', '次数': 'Count',
       '访问 IP 排行': 'Top IPs', '热门访问路径': 'Top Paths', '状态码分布': 'Status Codes',
       '拦截统计': 'Blocked Stats', '最近日志窗口内被拦截的请求数': 'Blocked requests in recent log window',
       '状态码明细': 'Status Details', '热门路径明细': 'Top Paths', 'IP 排行明细': 'Top IPs',
