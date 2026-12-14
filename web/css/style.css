@@ -444,7 +444,7 @@ a.fname:hover { color: var(--primary); }
 .setting-desc { font-size: 13px; color: var(--muted); line-height: 1.7; margin: 0; }
 .setting-segment { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
 .setting-segment .set-input { width: 200px; flex-shrink: 0; }
-.setting-actions { display: flex; justify-content: flex-end; padding-top: 14px; }
+.setting-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 14px; }
 .setting-msg { min-height: 18px; margin-top: 8px; font-size: 13px; text-align: right; }
 .setting-msg.ok { color: var(--ok); }
 .setting-msg.err { color: var(--danger); }
