@@ -16,7 +16,7 @@ Debian/Ubuntu (apt), Rocky/AlmaLinux/CentOS/Fedora (dnf/yum), Alpine (apk).
 > deploying to production.
 >
 > **Development note**: This project was primarily developed with the
-> assistance of <a href="https://devin.ai" target="_blank" rel="noopener noreferrer">Devin</a> (Cognition AI) powered by the SWE-2 Flash model;
+> assistance of [Devin](https://devin.ai) (Cognition AI) powered by the SWE-2 Flash model;
 > human developers were responsible for requirements, key decisions,
 > and testing.
 
@@ -157,7 +157,7 @@ node web/test/i18n.test.mjs  # i18n dictionary consistency check
 
 ## Acknowledgments
 
-Thanks to <a href="https://devin.ai" target="_blank" rel="noopener noreferrer">Devin</a> (Cognition AI) for providing free
+Thanks to [Devin](https://devin.ai) (Cognition AI) for providing free
 AI coding models that let every developer turn ideas into working
 software at lower cost and higher efficiency.
 Most of this project's code was generated with the assistance of an AI
