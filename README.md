@@ -12,7 +12,7 @@ Go 后端 + 原生 HTML/CSS/JS 前端（无框架、无构建步骤），单二�
 > 建议先在测试环境充分验证，确认稳定后再部署到生产环境；
 > 生产使用请务必提前做好数据备份。
 >
-> **开发说明**：本项目主要由 AI 编程助手 Devin（Cognition AI）在
+> **开发说明**：本项目主要由 AI 编程助手 <a href="https://devin.ai" target="_blank" rel="noopener noreferrer">Devin</a>（Cognition AI）在
 > SWE-2 Flash 模型下辅助开发，人类开发者负责需求确认、关键决策与测试验证。
 
 ## 功能

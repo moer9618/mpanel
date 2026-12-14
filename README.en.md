@@ -16,7 +16,7 @@ Debian/Ubuntu (apt), Rocky/AlmaLinux/CentOS/Fedora (dnf/yum), Alpine (apk).
 > deploying to production.
 >
 > **Development note**: This project was primarily developed with the
-> assistance of Devin (Cognition AI) powered by the SWE-2 Flash model;
+> assistance of <a href="https://devin.ai" target="_blank" rel="noopener noreferrer">Devin</a> (Cognition AI) powered by the SWE-2 Flash model;
 > human developers were responsible for requirements, key decisions,
 > and testing.
 
