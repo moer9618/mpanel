@@ -712,6 +712,9 @@ const DashboardPage = {
         const u2 = (svcs || []).find(s => s.name === unit.name);
         if (u2) unit = u2;
         this.renderSoftModal(wrap, sw, unit, running, sdkCtx);
+        // 失效 15s 节流，让仪表盘卡片立即反映新状态
+        this._softTs = 0;
+        this.loadSoftwares();
       };
     });
     // 全局 nginx 服务控制（SDK nginx 的 80/443 守护进程）
@@ -725,6 +728,8 @@ const DashboardPage = {
         } catch (e) { toast(e.message, false); }
         b.disabled = false;
         this.renderSoftModal(wrap, sw, unit, running, sdkCtx);
+        this._softTs = 0;
+        this.loadSoftwares();
       };
     });
     const nc = wrap.querySelector('#swm-nginxconf');
