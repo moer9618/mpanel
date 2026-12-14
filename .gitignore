@@ -1,0 +1,27 @@
+# 编译产物
+panel
+panel-*
+*.test
+*.out
+bin/
+
+# 运行时数据（含敏感信息：密码哈希、JWT密钥、项目配置）
+config.json
+panel.db
+panel.db-*
+projects.json
+data/
+
+# 下载的运行时 SDK（nginx/node/jdk/python，数百 MB）
+sdks/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 系统/编辑器杂项
+.DS_Store
+Thumbs.db
+*~
+*.log

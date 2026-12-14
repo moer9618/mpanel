@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN" id="html-root">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="sec-path" content="__SEC_PATH__">
+<link rel="icon" type="image/svg+xml" href="icons/logo.svg">
+<script src="js/boot.js"></script>
+<title>Panel - 服务器管理面板</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- 启动加载页：JS 就绪后由 App.hideSplash() 淡出移除 -->
+<div id="boot-splash">
+  <img src="icons/logo.svg" width="44" height="44" alt="">
+  <div class="bs-name">Panel</div>
+  <div class="bs-spin"></div>
+</div>
+
+<!-- 登录页 -->
+<div id="login-view" class="login-wrap hidden">
+  <div class="login-card">
+    <h1>Panel</h1>
+    <p class="muted" data-i18n="login.title">服务器管理面板</p>
+    <div id="login-notice" class="login-notice hidden"><span id="login-notice-text"></span><button type="button" id="login-notice-close" title="关闭">×</button></div>
+    <form id="login-form">
+      <input type="text" id="login-user" data-i18n-ph="login.user" placeholder="用户名" autocomplete="username" required>
+      <input type="password" id="login-pass" data-i18n-ph="login.pass" placeholder="密码" autocomplete="current-password" required>
+      <div id="login-captcha" style="display:none;align-items:stretch;gap:10px">
+        <input type="text" id="captcha-code" data-i18n-ph="login.captcha" placeholder="验证码" autocomplete="off" style="flex:1;height:46px;font-size:15px">
+        <img id="captcha-img" alt="captcha" title="点击刷新" style="height:46px;width:120px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid var(--border);box-sizing:border-box">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" data-i18n="login.btn">登 录</button>
+      <div id="login-error" class="error-text"></div>
+    </form>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="app-view" class="app hidden">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1><img src="icons/logo.svg" width="24" height="24" alt=""><span class="logo-text">Panel</span></h1>
+    </div>
+    <div class="user-profile">
+      <div class="user-info" id="sb-user">
+        <div class="avatar" id="sb-avatar">A</div>
+        <div class="details">
+          <div class="name" id="sb-name">-</div>
+          <div class="role">系统管理员</div>
+        </div>
+      </div>
+      <div class="user-dropdown-menu" id="sb-menu">
+        <div class="user-dropdown-item danger" id="sb-logout">
+          <img src="icons/logout.svg" width="16" height="16" alt=""><span data-i18n="logout">退出登录</span>
+        </div>
+      </div>
+    </div>
+    <nav class="nav-menu">
+      <a href="/dashboard" data-nav="dashboard"><img class="nav-ico" src="icons/grid.svg" width="20" height="20" alt=""><span data-i18n="nav.dashboard">仪表盘</span></a>
+      <a href="/files" data-nav="files"><img class="nav-ico" src="icons/folder.svg" width="20" height="20" alt=""><span data-i18n="nav.files">文件管理</span></a>
+      <a href="/processes" data-nav="processes"><img class="nav-ico" src="icons/list.svg" width="20" height="20" alt=""><span data-i18n="nav.processes">进程管理</span></a>
+      <a href="/services" data-nav="services"><img class="nav-ico" src="icons/server.svg" width="20" height="20" alt=""><span data-i18n="nav.services">服务管理</span></a>
+      <a href="/softwares" data-nav="softwares"><img class="nav-ico" src="icons/box.svg" width="20" height="20" alt=""><span data-i18n="nav.softwares">软件商店</span></a>
+      <a href="/dbs" data-nav="dbs"><img class="nav-ico" src="icons/db.svg" width="20" height="20" alt=""><span data-i18n="nav.dbs">数据库</span></a>
+      <a href="/sec" data-nav="sec"><img class="nav-ico" src="icons/shield.svg" width="20" height="20" alt=""><span data-i18n="nav.sec">安全</span></a>
+      <a href="/waf" data-nav="waf"><img class="nav-ico" src="icons/waf.svg" width="20" height="20" alt=""><span data-i18n="nav.waf">WAF 防火墙</span></a>
+      <a href="/docker" data-nav="docker"><img class="nav-ico" src="icons/box.svg" width="20" height="20" alt=""><span data-i18n="nav.docker">Docker</span></a>
+      <a href="/projects" data-nav="projects"><img class="nav-ico" src="icons/web.svg" width="20" height="20" alt=""><span data-i18n="nav.projects">项目管理</span></a>
+      <a href="/terminal" data-nav="terminal"><img class="nav-ico" src="icons/terminal.svg" width="20" height="20" alt=""><span data-i18n="nav.terminal">Web 终端</span></a>
+      <a href="/cron" data-nav="cron"><img class="nav-ico" src="icons/clock.svg" width="20" height="20" alt=""><span data-i18n="nav.cron">定时任务</span></a>
+      <a href="/logs" data-nav="logs"><img class="nav-ico" src="icons/list.svg" width="20" height="20" alt=""><span data-i18n="nav.logs">日志</span></a>
+      <a href="/settings" data-nav="settings"><img class="nav-ico" src="icons/sliders.svg" width="20" height="20" alt=""><span data-i18n="nav.settings">系统设置</span></a>
+    </nav>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;min-width:0">
+        <button id="nav-toggle" class="nav-toggle" title="收起/展开导航">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+        </button>
+        <div id="page-title">仪表盘</div>
+      </div>
+      <div class="topbar-right" id="top-sys"></div>
+    </header>
+    <main id="page-content"></main>
+  </div>
+</div>
+
+<!-- 通用模态框 -->
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head"><span id="modal-title"></span><button id="modal-close" class="modal-close" title="关闭"><img src="icons/x.svg" width="16" height="16" alt=""></button></div>
+    <div id="modal-body" class="modal-body"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="vendor/echarts.min.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/api.js"></script>
+<script src="js/term.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/files.js"></script>
+<script src="js/processes.js"></script>
+<script src="js/services.js"></script>
+<script src="js/softwares.js"></script>
+<script src="js/dbs.js"></script>
+<script src="js/projects.js"></script>
+  <script src="js/waf.js"></script>
+<script src="js/docker.js"></script>
+<script src="js/terminal.js"></script>
+<script src="js/cron.js"></script>
+<script src="js/sec.js"></script>
+<script src="js/logs.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
