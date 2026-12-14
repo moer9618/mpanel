@@ -108,6 +108,15 @@ func (s *Server) handleSysStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListProcesses(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("names") == "1" {
+		names, err := procs.ListProcessNames()
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{"names": names})
+		return
+	}
 	list, err := procs.ListProcesses()
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())

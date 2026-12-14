@@ -133,6 +133,26 @@ func ListProcesses() ([]Process, error) {
 	return out, nil
 }
 
+// ListProcessNames returns just process names — cheap, no CPU sampling.
+// Used by the dashboard which only needs names for service detection.
+func ListProcessNames() ([]string, error) {
+	pids, err := process.Pids()
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(pids))
+	for _, pid := range pids {
+		p, err := process.NewProcess(pid)
+		if err != nil {
+			continue
+		}
+		if n, err := p.Name(); err == nil && n != "" {
+			names = append(names, n)
+		}
+	}
+	return names, nil
+}
+
 // systemctlCheck returns a friendly error when systemd is unavailable
 // (e.g. non-Linux dev machines).
 func systemctlCheck() error {

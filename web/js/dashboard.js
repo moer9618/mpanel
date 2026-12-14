@@ -461,14 +461,14 @@ const DashboardPage = {
       const [sw, ports, procs, svcs] = await Promise.all([
         API.get('/softwares'),
         API.get('/sec/ports').catch(() => null),
-        API.get('/processes').catch(() => []),
+        API.get('/processes?names=1').catch(() => null),
         API.get('/services').catch(() => []),
       ]);
       this._softList = sw.softwares || [];
       const raw = (ports && (ports.ports || ports)) || [];
       this._listenPorts = new Set(raw.map(p => (typeof p === 'number' ? p : p.port)));
       // 进程名集合：MySQL/MariaDB 共用 3306 端口，需按进程名区分
-      this._procNames = new Set((procs || []).map(p => p.name));
+      this._procNames = new Set((procs && procs.names) || []);
       this._services = svcs || [];
       this.renderSoftwares();
     } catch (e) { /* keep polling */ }
@@ -611,13 +611,13 @@ const DashboardPage = {
       const [svcs, ports, procs] = await Promise.all([
         API.get('/services').catch(() => []),
         API.get('/sec/ports').catch(() => null),
-        API.get('/processes').catch(() => []),
+        API.get('/processes?names=1').catch(() => null),
       ]);
       const list = svcs || [];
       this._services = list;
       const raw = (ports && (ports.ports || ports)) || [];
       this._listenPorts = new Set(raw.map(p => (typeof p === 'number' ? p : p.port)));
-      this._procNames = new Set((procs || []).map(p => p.name));
+      this._procNames = new Set((procs && procs.names) || []);
       unit = this.findSoftUnit(sw, list);
       running = this.softRunning(sw);
       // SDK 运行时（可与系统安装并存）：拉取 SDK 版本、nginx 全局服务状态
