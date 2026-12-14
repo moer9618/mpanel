@@ -1,3 +1,5 @@
+[English](README.en.md) | 简体中文
+
 # Panel — 轻量级 Linux 服务器管理面板
 
 Go 后端 + 原生 HTML/CSS/JS 前端（无框架、无构建步骤），单二进制部署，适配主流 Linux 发行版：Debian/Ubuntu（apt）、Rocky/AlmaLinux/CentOS/Fedora（dnf/yum）、Alpine（apk）。
@@ -12,16 +14,6 @@ Go 后端 + 原生 HTML/CSS/JS 前端（无框架、无构建步骤），单二�
 >
 > **开发说明**：本项目主要由 AI 编程助手 Devin（Cognition AI）在
 > SWE-2 Flash 模型下辅助开发，人类开发者负责需求确认、关键决策与测试验证。
->
-> **Project status**: This project is in early development with rapid
-> iteration and may contain undiscovered bugs. Please evaluate it in a
-> non-production environment first, and back up your data before
-> deploying to production.
->
-> **Development note**: This project was primarily developed with the
-> assistance of Devin (Cognition AI) powered by the SWE-2 Flash model;
-> human developers were responsible for requirements, key decisions,
-> and testing.
 
 ## 功能
 
