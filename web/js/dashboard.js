@@ -576,8 +576,8 @@ const DashboardPage = {
       running = (this.SOFT_PORTS[sw.id] || []).some(p => ps.has(p));
       if (sw.id === 'mysql') running = !!(this._procNames && this._procNames.has('mysqld'));
       else if (sw.id === 'mariadb') running = !!(this._procNames && this._procNames.has('mariadbd'));
-      // 仅 SDK 安装的运行时：拉取 SDK 版本、使用它的项目、nginx 全局服务状态
-      if (!sw.installed && sw.sdk_version && sw.sdk_type) {
+      // SDK 运行时（可与系统安装并存）：拉取 SDK 版本、使用它的项目、nginx 全局服务状态
+      if (sw.sdk_version && sw.sdk_type) {
         const [info, pj, ngx] = await Promise.all([
           API.get('/sdk?type=' + sw.sdk_type).catch(() => null),
           API.get('/projects').catch(() => null),
@@ -591,19 +591,37 @@ const DashboardPage = {
 
   renderSoftModal(wrap, sw, unit, running, sdkCtx) {
     const ports = this.SOFT_PORTS[sw.id] || [];
-    const sdkOnly = !sw.installed && !!sw.sdk_version;
+    const hasSDK = !!sw.sdk_version;
+    const sdkOnly = !sw.installed && hasSDK;
     const status = sdkOnly
       ? (running ? '<span class="pill ok">运行中</span>' : '<span class="pill info">已安装（SDK）</span>')
       : !ports.length
         ? '<span class="pill muted">已安装</span>'
         : running ? '<span class="pill ok">运行中</span>' : '<span class="pill warn">未运行</span>';
-    let unitHtml;
-    if (sdkOnly) {
+    // 系统服务段：找到 unit 显示控制；没找到且无 SDK 时才提示缺失
+    let svcHtml = '';
+    if (unit) {
+      svcHtml = `
+      <div class="setting-item"><div class="setting-text"><div class="setting-name">系统服务</div>
+        <div class="setting-desc mono">${esc(unit.name)} · ${esc(unit.active)}${unit.sub ? '/' + esc(unit.sub) : ''}</div></div>
+        <div class="setting-segment">
+          ${unit.active === 'active'
+            ? '<button class="btn btn-sm" data-sact="stop">停止</button>'
+            : '<button class="btn btn-sm btn-primary" data-sact="start">启动</button>'}
+          <button class="btn btn-sm" data-sact="restart">重启</button>
+          <button class="btn btn-sm" data-sact="reload">重载</button>
+        </div></div>`;
+    } else if (!hasSDK) {
+      svcHtml = '<div class="muted" style="padding:10px 0">未找到对应的 systemd 服务（可能未作为服务安装）</div>';
+    }
+    // SDK 段：凡是存在 SDK 安装就展示（与系统安装并存时两者都显示）
+    let sdkHtml = '';
+    if (hasSDK) {
       const info = sdkCtx && sdkCtx.info;
-      const vers = (info && info.installed) || [];
+      const vers = (info && info.installed) || (sw.sdk_version ? [sw.sdk_version] : []);
       const verPills = vers.length
         ? vers.map(v => `<span class="pill ok" style="margin:0 4px 4px 0">${esc(v)}</span>`).join('')
-        : `<span class="pill ok">${esc(sw.sdk_version)}</span>`;
+        : '';
       // SDK nginx 有真实守护进程：面板托管的全局 nginx（80/443 反代入口）
       let nginxHtml = '';
       const ngx = sdkCtx && sdkCtx.nginx;
@@ -632,26 +650,15 @@ const DashboardPage = {
             <button class="btn btn-sm" data-pjrestart="${esc(p.id)}">重启</button>
           </div>`).join('')}
         </div>` : '';
-      unitHtml = `
+      sdkHtml = `
         <div class="setting-item"><div class="setting-text"><div class="setting-name">SDK 运行时</div>
           <div class="setting-desc"><span>项目级运行时</span> · <span class="mono">sdks/${esc(sw.sdk_type) || ''}/</span></div></div>
           <div>${verPills}</div></div>
         ${nginxHtml}
         <div class="muted" style="padding:2px 0 10px;font-size:12.5px">该软件通过项目 SDK 安装，仅注入对应项目进程的 PATH，不是系统级服务——运行/重启请在「项目管理」中操作使用它的项目。</div>
         ${projHtml}`;
-    } else {
-      unitHtml = unit ? `
-      <div class="setting-item"><div class="setting-text"><div class="setting-name">系统服务</div>
-        <div class="setting-desc mono">${esc(unit.name)} · ${esc(unit.active)}${unit.sub ? '/' + esc(unit.sub) : ''}</div></div>
-        <div class="setting-segment">
-          ${unit.active === 'active'
-            ? '<button class="btn btn-sm" data-sact="stop">停止</button>'
-            : '<button class="btn btn-sm btn-primary" data-sact="start">启动</button>'}
-          <button class="btn btn-sm" data-sact="restart">重启</button>
-          <button class="btn btn-sm" data-sact="reload">重载</button>
-        </div></div>`
-      : '<div class="muted" style="padding:10px 0">未找到对应的 systemd 服务（可能未作为服务安装）</div>';
     }
+    const unitHtml = svcHtml + sdkHtml;
     wrap.innerHTML = `
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
         <img src="icons/${esc(sw.icon)}.svg" width="36" height="36" alt="">
@@ -662,7 +669,7 @@ const DashboardPage = {
       ${unitHtml}
       <div class="setting-actions">
         ${sw.id === 'nginx' && (sw.installed || sw.sdk_version) ? '<button class="btn" id="swm-nginxconf">配置</button>' : ''}
-        ${sdkOnly ? '<button class="btn" id="swm-proj">项目管理</button>' : ''}
+        ${hasSDK ? '<button class="btn" id="swm-proj">项目管理</button>' : ''}
         <button class="btn" id="swm-store">软件商店</button>
         <button class="btn btn-primary" id="swm-close">关闭</button>
       </div>`;

@@ -159,7 +159,8 @@ const SoftPage = {
         : sdkVer
           ? `<span class="pill info" title="由项目 SDK 提供，仅服务项目进程">已安装（SDK）</span>`
           : `<span class="pill muted">未安装</span>`;
-    const verText = sw.installed && sw.version ? sw.version : (sdkVer ? 'SDK ' + sdkVer : '');
+    let verText = sw.installed && sw.version ? sw.version : '';
+    if (sdkVer) verText = verText ? verText + ' · SDK ' + sdkVer : 'SDK ' + sdkVer;
     const ver = verText
       ? `<div class="soft-ver muted" title="${esc(verText)}">${esc(verText)}</div>` : '';
     const btn = running
