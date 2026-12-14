@@ -2,7 +2,12 @@
 
 # Panel — 轻量级 Linux 服务器管理面板
 
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
+[![Fully Open Source](https://img.shields.io/badge/%E5%AE%8C%E5%85%A8%E5%BC%80%E6%BA%90-100%25-brightgreen.svg)](https://github.com/moer9618/mpanel)
+
 Go 后端 + 原生 HTML/CSS/JS 前端（无框架、无构建步骤），单二进制部署，适配主流 Linux 发行版：Debian/Ubuntu（apt）、Rocky/AlmaLinux/CentOS/Fedora（dnf/yum）、Alpine（apk）。
+
+**完全开源**：全部代码公开于 GitHub，采用 GPL-3.0 协议，欢迎使用、修改与贡献。
 
 ![登录界面](docs/login.png)
 

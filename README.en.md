@@ -2,9 +2,15 @@ English | [简体中文](README.md)
 
 # Panel — Lightweight Linux Server Management Panel
 
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
+[![Fully Open Source](https://img.shields.io/badge/Fully%20Open%20Source-100%25-brightgreen.svg)](https://github.com/moer9618/mpanel)
+
 Go backend + vanilla HTML/CSS/JS frontend (no frameworks, no build step),
 single-binary deployment, supporting mainstream Linux distros:
 Debian/Ubuntu (apt), Rocky/AlmaLinux/CentOS/Fedora (dnf/yum), Alpine (apk).
+
+**Fully open source**: All code is public on GitHub under the GPL-3.0
+license — use it, modify it, and contribute.
 
 ![Login](docs/login.png)
 
