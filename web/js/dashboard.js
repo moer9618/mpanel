@@ -561,7 +561,7 @@ const DashboardPage = {
     wrap.innerHTML = '<div class="ldg" style="padding:16px;text-align:center">加载中…</div>';
     openModal(`${sw.name} 管理`, wrap, true);
 
-    let unit = null, running = false, sdkInfo = null;
+    let unit = null, running = false, sdkCtx = null;
     try {
       const [svcs, ports] = await Promise.all([
         API.get('/services').catch(() => []),
@@ -576,15 +576,20 @@ const DashboardPage = {
       running = (this.SOFT_PORTS[sw.id] || []).some(p => ps.has(p));
       if (sw.id === 'mysql') running = !!(this._procNames && this._procNames.has('mysqld'));
       else if (sw.id === 'mariadb') running = !!(this._procNames && this._procNames.has('mariadbd'));
-      // 仅 SDK 安装的运行时：拉取已装版本列表用于管理面板
+      // 仅 SDK 安装的运行时：拉取 SDK 版本、使用它的项目、nginx 全局服务状态
       if (!sw.installed && sw.sdk_version && sw.sdk_type) {
-        sdkInfo = await API.get('/sdk?type=' + sw.sdk_type).catch(() => null);
+        const [info, pj, ngx] = await Promise.all([
+          API.get('/sdk?type=' + sw.sdk_type).catch(() => null),
+          API.get('/projects').catch(() => null),
+          sw.id === 'nginx' ? API.get('/softwares/nginx/service').catch(() => null) : Promise.resolve(null),
+        ]);
+        sdkCtx = { info, projects: (pj && pj.projects) || [], nginx: ngx };
       }
     } catch (e) { /* ignore */ }
-    this.renderSoftModal(wrap, sw, unit, running, sdkInfo);
+    this.renderSoftModal(wrap, sw, unit, running, sdkCtx);
   },
 
-  renderSoftModal(wrap, sw, unit, running, sdkInfo) {
+  renderSoftModal(wrap, sw, unit, running, sdkCtx) {
     const ports = this.SOFT_PORTS[sw.id] || [];
     const sdkOnly = !sw.installed && !!sw.sdk_version;
     const status = sdkOnly
@@ -594,15 +599,46 @@ const DashboardPage = {
         : running ? '<span class="pill ok">运行中</span>' : '<span class="pill warn">未运行</span>';
     let unitHtml;
     if (sdkOnly) {
-      const vers = (sdkInfo && sdkInfo.installed) || [];
+      const info = sdkCtx && sdkCtx.info;
+      const vers = (info && info.installed) || [];
       const verPills = vers.length
         ? vers.map(v => `<span class="pill ok" style="margin:0 4px 4px 0">${esc(v)}</span>`).join('')
         : `<span class="pill ok">${esc(sw.sdk_version)}</span>`;
+      // SDK nginx 有真实守护进程：面板托管的全局 nginx（80/443 反代入口）
+      let nginxHtml = '';
+      const ngx = sdkCtx && sdkCtx.nginx;
+      if (sw.id === 'nginx' && ngx) {
+        nginxHtml = `
+        <div class="setting-item"><div class="setting-text"><div class="setting-name">全局 nginx 服务</div>
+          <div class="setting-desc mono">${esc(ngx.bin || '')}</div></div>
+          <div class="setting-segment">
+            ${ngx.running
+              ? '<button class="btn btn-sm" data-nact="stop">停止</button>'
+              : '<button class="btn btn-sm btn-primary" data-nact="start">启动</button>'}
+            <button class="btn btn-sm" data-nact="restart">重启</button>
+            <button class="btn btn-sm" data-nact="reload">重载</button>
+          </div></div>`;
+      }
+      // 使用此运行时的项目：SDK 运行时的实际"服务对象"
+      const projs = ((sdkCtx && sdkCtx.projects) || []).filter(p => p.type === sw.sdk_type);
+      const projHtml = projs.length ? `
+        <div class="muted" style="font-size:12.5px;margin:12px 0 6px">使用此运行时的项目</div>
+        <div class="sdk-list">
+          ${projs.map(p => `<div class="sdk-row">
+            <span>${esc(p.name)}</span>
+            <span class="muted fs12">${esc(p.type)}</span>
+            <span class="flex1"></span>
+            <span class="pill ${p.status === 'running' ? 'ok' : 'muted'}">${p.status === 'running' ? '运行中' : '已停止'}</span>
+            <button class="btn btn-sm" data-pjrestart="${esc(p.id)}">重启</button>
+          </div>`).join('')}
+        </div>` : '';
       unitHtml = `
         <div class="setting-item"><div class="setting-text"><div class="setting-name">SDK 运行时</div>
           <div class="setting-desc"><span>项目级运行时</span> · <span class="mono">sdks/${esc(sw.sdk_type) || ''}/</span></div></div>
           <div>${verPills}</div></div>
-        <div class="muted" style="padding:2px 0 10px;font-size:12.5px">该软件通过项目 SDK 安装，仅注入对应项目进程的 PATH，不是系统级服务——运行/重启请在「项目管理」中操作使用它的项目。</div>`;
+        ${nginxHtml}
+        <div class="muted" style="padding:2px 0 10px;font-size:12.5px">该软件通过项目 SDK 安装，仅注入对应项目进程的 PATH，不是系统级服务——运行/重启请在「项目管理」中操作使用它的项目。</div>
+        ${projHtml}`;
     } else {
       unitHtml = unit ? `
       <div class="setting-item"><div class="setting-text"><div class="setting-name">系统服务</div>
@@ -640,7 +676,34 @@ const DashboardPage = {
         b.disabled = false;
         const svcs = await API.get('/services').catch(() => []);
         const u2 = (svcs || []).find(s => s.name === unit.name);
-        if (u2) { unit = u2; this.renderSoftModal(wrap, sw, unit, running, sdkInfo); }
+        if (u2) { unit = u2; this.renderSoftModal(wrap, sw, unit, running, sdkCtx); }
+      };
+    });
+    // 全局 nginx 服务控制（SDK nginx 的 80/443 守护进程）
+    wrap.querySelectorAll('[data-nact]').forEach(b => {
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const d = await API.post('/softwares/nginx/service', { action: b.dataset.nact });
+          if (sdkCtx) sdkCtx.nginx = d;
+          toast('操作完成');
+        } catch (e) { toast(e.message, false); }
+        b.disabled = false;
+        this.renderSoftModal(wrap, sw, unit, running, sdkCtx);
+      };
+    });
+    // 使用此运行时的项目：行内重启
+    wrap.querySelectorAll('[data-pjrestart]').forEach(b => {
+      b.onclick = async () => {
+        b.disabled = true;
+        try {
+          await API.post(`/projects/${b.dataset.pjrestart}/action`, { action: 'restart' });
+          toast('项目已重启');
+          const pj = await API.get('/projects').catch(() => null);
+          if (sdkCtx) sdkCtx.projects = (pj && pj.projects) || [];
+        } catch (e) { toast(e.message, false); }
+        b.disabled = false;
+        this.renderSoftModal(wrap, sw, unit, running, sdkCtx);
       };
     });
     const nc = wrap.querySelector('#swm-nginxconf');

@@ -217,6 +217,8 @@ func (s *Server) routes() {
 	m.Handle("GET /api/softwares/{id}/log", s.authMW(http.HandlerFunc(s.handleSoftLog)))
 	m.Handle("GET /api/softwares/nginx/conf", s.authMW(http.HandlerFunc(s.handleNginxConfGet)))
 	m.Handle("PUT /api/softwares/nginx/conf", s.authMW(http.HandlerFunc(s.handleNginxConfPut)))
+	m.Handle("GET /api/softwares/nginx/service", s.authMW(http.HandlerFunc(s.handleNginxServiceGet)))
+	m.Handle("POST /api/softwares/nginx/service", s.authMW(http.HandlerFunc(s.handleNginxServiceAction)))
 	m.Handle("GET /api/softwares/{id}/versions", s.authMW(http.HandlerFunc(s.handleSoftVersions)))
 	m.Handle("GET /api/mirror", s.authMW(http.HandlerFunc(s.handleMirrorInfo)))
 	m.Handle("POST /api/mirror", s.authMW(http.HandlerFunc(s.handleMirrorSwitch)))
