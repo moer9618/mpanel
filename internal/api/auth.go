@@ -135,13 +135,42 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	s.persistLoginFails()
 	s.loginMu.Unlock()
 
+	// 幂等登录：同 user+IP 在窗口期内重复登录（网络重试/双击提交）
+	// 复用已签发的 token，而不是 IssueToken 踢掉上一个会话。
+	rlKey := req.Username + "|" + ip
+	s.recentMu.Lock()
+	if rl, ok := s.recentLogins[rlKey]; ok && time.Since(rl.at) < loginIdemWindow && time.Now().Before(rl.exp) {
+		tok, exp := rl.token, rl.exp
+		s.recentMu.Unlock()
+		s.writeLoginOK(w, r, req.Username, tok, exp)
+		return
+	}
+	s.recentMu.Unlock()
+
 	token, exp, err := s.auth.IssueToken(req.Username)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, s.l10n("令牌签发失败", "failed to issue token"))
 		return
 	}
-	ru := r.WithContext(context.WithValue(r.Context(), ctxUser, req.Username))
-	s.audit(ru, "login", req.Username)
+	s.recentMu.Lock()
+	// 顺手清理过期条目，map 不会无限膨胀
+	if len(s.recentLogins) > 4096 {
+		now := time.Now()
+		for k, v := range s.recentLogins {
+			if now.Sub(v.at) > loginIdemWindow {
+				delete(s.recentLogins, k)
+			}
+		}
+	}
+	s.recentLogins[rlKey] = recentLogin{token: token, exp: exp, at: time.Now()}
+	s.recentMu.Unlock()
+	s.writeLoginOK(w, r, req.Username, token, exp)
+}
+
+// writeLoginOK 完成登录成功的收尾：审计、下发 HttpOnly cookie、返回 token。
+func (s *Server) writeLoginOK(w http.ResponseWriter, r *http.Request, username, token string, exp time.Time) {
+	ru := r.WithContext(context.WithValue(r.Context(), ctxUser, username))
+	s.audit(ru, "login", username)
 	// HttpOnly cookie 供 entrance 中间件识别已登录浏览器：
 	// 登录成功后前端会用 history.replaceState 隐藏 /{sec_path}/ 前缀，
 	// 之后刷新页面仍能通过 cookie 校验访问静态资源。
@@ -156,7 +185,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"token":      token,
 		"expires_at": exp,
-		"username":   req.Username,
+		"username":   username,
 	})
 }
 

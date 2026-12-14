@@ -101,6 +101,76 @@ func TestLoginSuccessClearsFails(t *testing.T) {
 	}
 }
 
+// loginReqFrom 同 loginReq 但可指定来源 IP。
+func loginReqFrom(t *testing.T, s *Server, user, pass, ip string) *httptest.ResponseRecorder {
+	t.Helper()
+	body, _ := json.Marshal(map[string]string{"username": user, "password": pass})
+	r := httptest.NewRequest("POST", "/api/login", bytes.NewReader(body))
+	r.RemoteAddr = ip + ":12345"
+	w := httptest.NewRecorder()
+	s.handleLogin(w, r)
+	return w
+}
+
+func loginToken(t *testing.T, w *httptest.ResponseRecorder) string {
+	t.Helper()
+	var resp struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil || resp.Token == "" {
+		t.Fatalf("no token in response: %s", w.Body.String())
+	}
+	return resp.Token
+}
+
+// 同 user+IP 的重复登录（网络重试/双击）应返回同一 token，
+// 而不是签发新会话把上一个踢掉。
+func TestLoginIdempotentRetry(t *testing.T) {
+	st, _ := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	defer func() {
+		if db, err := st.DB(); err == nil {
+			db.Close()
+		}
+	}()
+	s := testServer(t, st)
+	s.auth.SetPassword("admin", "abcde")
+
+	w1 := loginReqFrom(t, s, "admin", "abcde", "10.0.0.1")
+	if w1.Code != http.StatusOK {
+		t.Fatalf("first login: %d %s", w1.Code, w1.Body.String())
+	}
+	tok1 := loginToken(t, w1)
+
+	// 窗口期内同 IP 重试 → 同一 token
+	w2 := loginReqFrom(t, s, "admin", "abcde", "10.0.0.1")
+	if w2.Code != http.StatusOK {
+		t.Fatalf("retry login: %d", w2.Code)
+	}
+	if tok2 := loginToken(t, w2); tok2 != tok1 {
+		t.Error("idempotent retry should return same token")
+	}
+	// 且两个 token 都应有效（同一会话）
+	if _, err := s.auth.Validate(tok1); err != nil {
+		t.Errorf("first token should still validate: %v", err)
+	}
+
+	// 不同 IP 登录 → 新会话，旧 token 被踢
+	w3 := loginReqFrom(t, s, "admin", "abcde", "10.0.0.2")
+	if w3.Code != http.StatusOK {
+		t.Fatalf("other-IP login: %d", w3.Code)
+	}
+	tok3 := loginToken(t, w3)
+	if tok3 == tok1 {
+		t.Error("different IP should get a fresh token")
+	}
+	if _, err := s.auth.Validate(tok1); err == nil {
+		t.Error("old token should be revoked after different-IP login")
+	}
+	if _, err := s.auth.Validate(tok3); err != nil {
+		t.Errorf("new token should validate: %v", err)
+	}
+}
+
 func TestTruncateRunes(t *testing.T) {
 	if got := truncateRunes("hello", 10); got != "hello" {
 		t.Fatalf("short string changed: %q", got)

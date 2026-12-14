@@ -147,6 +147,10 @@ const App = {
     const pass = document.getElementById('login-pass').value;
     const errEl = document.getElementById('login-error');
     errEl.textContent = '';
+    // 请求期间禁用提交按钮：网络慢时重复点击会触发第二次登录，
+    // 服务端会签发新会话把第一个 token 踢掉（表现为"已在别处登录"）
+    const btn = document.querySelector('#login-form button[type="submit"]');
+    if (btn) btn.disabled = true;
     try {
       const body = { username: user, password: pass };
       if (this._captchaId) {
@@ -171,6 +175,8 @@ const App = {
       errEl.textContent = err.message;
       this._captchaId = null;
       if (I18N.captcha) this.loadCaptcha(); // 验证码一次性，失败后刷新；未开启时不请求
+    } finally {
+      if (btn) btn.disabled = false;
     }
   },
 

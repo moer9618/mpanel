@@ -43,6 +43,11 @@ type Server struct {
 	loginMu     sync.Mutex
 	loginFails  map[string]*loginAttempt
 	loginLoaded bool // loginFails 是否已从 DB 恢复
+
+	// recentLogins 让登录幂等：同一 user+IP 在窗口期内的重复登录
+	// （网络重试/双击）返回同一 token，而不是签发新会话把上一个踢掉。
+	recentMu     sync.Mutex
+	recentLogins map[string]recentLogin
 }
 
 type loginAttempt struct {
@@ -50,20 +55,31 @@ type loginAttempt struct {
 	lockedUntil time.Time
 }
 
+// recentLogin 记录一次成功登录的 token，供窗口期内的重试复用。
+type recentLogin struct {
+	token string
+	exp   time.Time
+	at    time.Time
+}
+
 const (
 	maxLoginFails = 8
 	loginLockDur  = 60 * time.Second
+	// loginIdemWindow 是登录幂等窗口：同 user+IP 在此期间重复登录
+	// 视为同一次登录的重试，复用已签发的 token。
+	loginIdemWindow = 60 * time.Second
 )
 
 // NewServer builds the HTTP server. webFS must contain the frontend
 // assets at its root (index.html, css/, js/, ...).
 func NewServer(cfg *config.Config, mgr *auth.Manager, webFS fs.FS, st *store.Store) *Server {
 	s := &Server{
-		cfg:        cfg,
-		auth:       mgr,
-		fm:         files.NewManager(cfg.FileRoot),
-		store:      st,
-		loginFails: map[string]*loginAttempt{},
+		cfg:          cfg,
+		auth:         mgr,
+		fm:           files.NewManager(cfg.FileRoot),
+		store:        st,
+		loginFails:   map[string]*loginAttempt{},
+		recentLogins: map[string]recentLogin{},
 	}
 	if webFS != nil {
 		if sub, err := fs.Sub(webFS, "web"); err == nil {
