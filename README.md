@@ -73,8 +73,6 @@ go build -o panel .
 {
   "listen": "127.0.0.1:8080",
   "file_root": "/home/youruser",
-  "sec_path": "自定义安全路径前缀",
-  "sec_err_code": 404,
   "mode": "prod",
   "db_path": "~/.config/panel/panel.db",
   "lang": "zh"
@@ -83,7 +81,9 @@ go build -o panel .
 
 - `"mode": "dev"` —— 首次启动自动创建 `admin / admin`，便于开发调试
 - `"mode": "prod"`（默认）—— 首次启动生成随机管理员密码并打印一次
-- `sec_path`：秘密入口路径前缀（首次部署自动随机生成，存数据库）。设置后所有请求必须带 `/<sec_path>/` 前缀才能访问面板，未授权访问返回 `sec_err_code` 伪装状态码——相当于给面板套了一层"隐身门"，防扫描器探测
+- `sec_path`（安全入口）**不在此文件**——首次部署自动随机生成并存入数据库，
+  之后在网页"系统设置"中修改；所有请求须带 `/<sec_path>/` 前缀才能访问面板，
+  未授权访问返回伪装状态码，防扫描器探测
 
 数据（用户、JWT 密钥、项目、定时任务、审计日志、登录限流状态等）存储在 SQLite `panel.db`（GORM + glebarez/sqlite 纯 Go 驱动，无 CGO）。
 

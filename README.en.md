@@ -89,8 +89,6 @@ Located at `~/.config/panel/config.json` (mode 600):
 {
   "listen": "127.0.0.1:8080",
   "file_root": "/home/youruser",
-  "sec_path": "your-secret-path-prefix",
-  "sec_err_code": 404,
   "mode": "prod",
   "db_path": "~/.config/panel/panel.db",
   "lang": "en"
@@ -99,10 +97,11 @@ Located at `~/.config/panel/config.json` (mode 600):
 
 - `"mode": "dev"` — auto-creates `admin / admin` on first start, for development
 - `"mode": "prod"` (default) — generates a random admin password and prints it once
-- `sec_path`: secret entrance path prefix (auto-generated randomly on first
-  deploy, stored in DB). When set, all requests must carry the
-  `/<sec_path>/` prefix to reach the panel; unauthorized access returns the
-  `sec_err_code` decoy status — a "hidden door" against scanners
+- `sec_path` (security entrance) is **not in this file** — auto-generated
+  randomly on first deploy and stored in the database; change it later in
+  the web UI under Settings. All requests must carry the `/<sec_path>/`
+  prefix to reach the panel; unauthorized access returns a decoy status
+  code, hiding the panel from scanners
 
 Data (users, JWT secret, projects, cron jobs, audit log, login rate-limit
 state, etc.) is stored in SQLite `panel.db` (GORM + glebarez/sqlite, pure
