@@ -103,15 +103,17 @@ cron 表达式任务：周期/一次性、自定义 shell 命令、执行历史�
 ### 一键脚本
 
 ```bash
-# 下载本仓库 install.sh 后以 root 执行（默认从 api.roun.cn/panel/download 拉取二进制）
-sudo ./install.sh
-
-# 自定义二进制地址 / GitHub Release：
-PANEL_BIN_URL=https://example.com/panel-linux-amd64 ./install.sh
-PANEL_REPO=owner/name PANEL_TAG=v1.0.0 ./install.sh
+wget -O install.sh https://api.roun.cn/panel/install.sh && sudo bash install.sh
 ```
 
 自动检测包管理器：Debian/Ubuntu → apt，Rocky/AlmaLinux/Fedora → dnf，CentOS 7 → yum，Alpine → apk。安装 systemd 服务并生成随机管理员密码。
+
+自定义二进制地址 / GitHub Release 安装：
+
+```bash
+PANEL_BIN_URL=https://example.com/panel-linux-amd64 bash install.sh
+PANEL_REPO=owner/name PANEL_TAG=v1.0.0 bash install.sh
+```
 
 ### 手动部署
 
