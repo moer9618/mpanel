@@ -6,6 +6,15 @@ Go 后端 + 原生 HTML/CSS/JS 前端（无框架、无构建步骤），单二�
 
 ![仪表盘](docs/dashboard.png)
 
+> **项目状态**：本项目处于早期开发阶段，功能迭代较快，可能存在未发现的缺陷。
+> 建议先在测试环境充分验证，确认稳定后再部署到生产环境；
+> 生产使用请务必提前做好数据备份。
+>
+> **Project status**: This project is in early development with rapid
+> iteration and may contain undiscovered bugs. Please evaluate it in a
+> non-production environment first, and back up your data before
+> deploying to production.
+
 ## 功能
 
 ### 系统监控
