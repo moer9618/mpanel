@@ -576,14 +576,13 @@ const DashboardPage = {
       running = (this.SOFT_PORTS[sw.id] || []).some(p => ps.has(p));
       if (sw.id === 'mysql') running = !!(this._procNames && this._procNames.has('mysqld'));
       else if (sw.id === 'mariadb') running = !!(this._procNames && this._procNames.has('mariadbd'));
-      // SDK 运行时（可与系统安装并存）：拉取 SDK 版本、使用它的项目、nginx 全局服务状态
+      // SDK 运行时（可与系统安装并存）：拉取 SDK 版本、nginx 全局服务状态
       if (sw.sdk_version && sw.sdk_type) {
-        const [info, pj, ngx] = await Promise.all([
+        const [info, ngx] = await Promise.all([
           API.get('/sdk?type=' + sw.sdk_type).catch(() => null),
-          API.get('/projects').catch(() => null),
           sw.id === 'nginx' ? API.get('/softwares/nginx/service').catch(() => null) : Promise.resolve(null),
         ]);
-        sdkCtx = { info, projects: (pj && pj.projects) || [], nginx: ngx };
+        sdkCtx = { info, nginx: ngx };
       }
     } catch (e) { /* ignore */ }
     this.renderSoftModal(wrap, sw, unit, running, sdkCtx);
@@ -637,26 +636,12 @@ const DashboardPage = {
             <button class="btn btn-sm" data-nact="reload">重载</button>
           </div></div>`;
       }
-      // 使用此运行时的项目：SDK 运行时的实际"服务对象"
-      const projs = ((sdkCtx && sdkCtx.projects) || []).filter(p => p.type === sw.sdk_type);
-      const projHtml = projs.length ? `
-        <div class="muted" style="font-size:12.5px;margin:12px 0 6px">使用此运行时的项目</div>
-        <div class="sdk-list">
-          ${projs.map(p => `<div class="sdk-row">
-            <span>${esc(p.name)}</span>
-            <span class="muted fs12">${esc(p.type)}</span>
-            <span class="flex1"></span>
-            <span class="pill ${p.status === 'running' ? 'ok' : 'muted'}">${p.status === 'running' ? '运行中' : '已停止'}</span>
-            <button class="btn btn-sm" data-pjrestart="${esc(p.id)}">重启</button>
-          </div>`).join('')}
-        </div>` : '';
       sdkHtml = `
         <div class="setting-item"><div class="setting-text"><div class="setting-name">SDK 运行时</div>
           <div class="setting-desc"><span>项目级运行时</span> · <span class="mono">sdks/${esc(sw.sdk_type) || ''}/</span></div></div>
           <div>${verPills}</div></div>
         ${nginxHtml}
-        <div class="muted" style="padding:2px 0 10px;font-size:12.5px">该软件通过项目 SDK 安装，仅注入对应项目进程的 PATH，不是系统级服务——运行/重启请在「项目管理」中操作使用它的项目。</div>
-        ${projHtml}`;
+        <div class="muted" style="padding:2px 0 10px;font-size:12.5px">该软件通过项目 SDK 安装，仅注入对应项目进程的 PATH，不是系统级服务——运行/重启请在「项目管理」中操作使用它的项目。</div>`;
     }
     const unitHtml = svcHtml + sdkHtml;
     wrap.innerHTML = `
@@ -694,20 +679,6 @@ const DashboardPage = {
           const d = await API.post('/softwares/nginx/service', { action: b.dataset.nact });
           if (sdkCtx) sdkCtx.nginx = d;
           toast('操作完成');
-        } catch (e) { toast(e.message, false); }
-        b.disabled = false;
-        this.renderSoftModal(wrap, sw, unit, running, sdkCtx);
-      };
-    });
-    // 使用此运行时的项目：行内重启
-    wrap.querySelectorAll('[data-pjrestart]').forEach(b => {
-      b.onclick = async () => {
-        b.disabled = true;
-        try {
-          await API.post(`/projects/${b.dataset.pjrestart}/action`, { action: 'restart' });
-          toast('项目已重启');
-          const pj = await API.get('/projects').catch(() => null);
-          if (sdkCtx) sdkCtx.projects = (pj && pj.projects) || [];
         } catch (e) { toast(e.message, false); }
         b.disabled = false;
         this.renderSoftModal(wrap, sw, unit, running, sdkCtx);
