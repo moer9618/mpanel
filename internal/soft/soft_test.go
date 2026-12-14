@@ -213,14 +213,40 @@ func TestManagerSmoke(t *testing.T) {
 func TestStatusUninstalled(t *testing.T) {
 	m := New()
 	// 不存在的二进制 → 未安装
-	installed, version := m.status(Software{ID: "ghost", Bins: []string{"definitely-not-a-real-bin-xyz"}})
-	if installed || version != "" {
-		t.Errorf("ghost bin should be uninstalled, got %v %q", installed, version)
+	installed, version, sdkVer := m.status(Software{ID: "ghost", Bins: []string{"definitely-not-a-real-bin-xyz"}})
+	if installed || version != "" || sdkVer != "" {
+		t.Errorf("ghost bin should be uninstalled, got %v %q %q", installed, version, sdkVer)
 	}
 	// 无 Bins 的条目 → 未安装
-	installed, _ = m.status(Software{ID: "nobin"})
+	installed, _, _ = m.status(Software{ID: "nobin"})
 	if installed {
 		t.Error("no bins should be uninstalled")
+	}
+}
+
+func TestStatusSDKVersion(t *testing.T) {
+	m := New()
+	m.SetSDKVersions(func(typ string) []string {
+		if typ == "node" {
+			return []string{"v22.14.0", "v20.18.1"}
+		}
+		return nil
+	})
+	// nodejs 映射到 SDK "node"：系统未装但 SDK 有 → sdkVer 取最新
+	_, _, sdkVer := m.status(Software{ID: "nodejs", Bins: []string{"definitely-not-a-real-bin-xyz"}})
+	if sdkVer != "v22.14.0" {
+		t.Errorf("sdkVer = %q, want v22.14.0", sdkVer)
+	}
+	// 无映射的条目不受影响
+	_, _, sdkVer = m.status(Software{ID: "vim", Bins: []string{"definitely-not-a-real-bin-xyz"}})
+	if sdkVer != "" {
+		t.Errorf("unmapped software should have no sdkVer, got %q", sdkVer)
+	}
+	// 未注入 lookup → 恒空
+	m2 := New()
+	_, _, sdkVer = m2.status(Software{ID: "nodejs", Bins: []string{"definitely-not-a-real-bin-xyz"}})
+	if sdkVer != "" {
+		t.Errorf("nil lookup should give empty sdkVer, got %q", sdkVer)
 	}
 }
 

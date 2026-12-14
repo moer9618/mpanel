@@ -101,6 +101,9 @@ func NewServer(cfg *config.Config, mgr *auth.Manager, webFS fs.FS, st *store.Sto
 		sdkRoot = filepath.Join(dataDir, "sdks")
 	}
 	s.sdk = sdk.New(sdkRoot)
+	// 软件商店联动 SDK 运行时：项目级安装的 node/python/go/nginx 等不在
+	// 系统 PATH，商店需感知否则会误报"未安装"诱导重复安装
+	s.soft.SetSDKVersions(s.sdk.Installed)
 	s.proj = proj.New(filepath.Join(dataDir, "projects.json"), s.sdk, s.defaultSDK)
 	s.proj.SetGlobals(s.wafGlobals)
 	// 反代项目（ProxyDomain）的 WAF 日志在全局 nginx access 目录，封禁后 reload 全局 nginx

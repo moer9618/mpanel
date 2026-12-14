@@ -90,8 +90,8 @@ const SoftPage = {
     const grid = document.getElementById('soft-grid');
     if (!grid) return;
     const kw = this._kw;
-    // 「已安装」页只显示商店目录里已安装的软件，与商店共用同一份数据
-    let all = this.tab === 'installed' ? this._list.filter(sw => sw.installed) : this._list;
+    // 「已安装」页显示商店目录里已安装的软件（含仅 SDK 方式安装的运行时）
+    let all = this.tab === 'installed' ? this._list.filter(sw => sw.installed || sw.sdk_version) : this._list;
     if (kw) {
       all = all.filter(sw =>
         (sw.name + ' ' + sw.desc + ' ' + sw.id).toLowerCase().includes(kw));
@@ -151,18 +151,22 @@ const SoftPage = {
 
   card(sw) {
     const running = sw.task && sw.task.status === 'running';
+    const sdkVer = sw.sdk_version || '';
     const statusHtml = running
       ? `<span class="pill warn">${sw.task.action === 'install' ? '安装中' : '卸载中'}</span>`
       : sw.installed
         ? `<span class="pill ok">已安装</span>`
-        : `<span class="pill muted">未安装</span>`;
-    const ver = sw.installed && sw.version
-      ? `<div class="soft-ver muted" title="${esc(sw.version)}">${esc(sw.version)}</div>` : '';
+        : sdkVer
+          ? `<span class="pill info" title="由项目 SDK 提供，仅服务项目进程">已安装（SDK）</span>`
+          : `<span class="pill muted">未安装</span>`;
+    const verText = sw.installed && sw.version ? sw.version : (sdkVer ? 'SDK ' + sdkVer : '');
+    const ver = verText
+      ? `<div class="soft-ver muted" title="${esc(verText)}">${esc(verText)}</div>` : '';
     const btn = running
       ? `<button class="btn btn-sm" disabled>${sw.task.action === 'install' ? '安装中…' : '卸载中…'}</button>`
       : sw.installed
         ? `<button class="btn btn-sm btn-danger" data-id="${sw.id}" data-act="uninstall">卸载</button>`
-        : `<button class="btn btn-sm btn-primary" data-id="${sw.id}" data-act="install">安装</button>`;
+        : `<button class="btn btn-sm btn-primary" data-id="${sw.id}" data-act="install">${sdkVer ? '安装系统版' : '安装'}</button>`;
     return `<div class="card soft-card">
       <div class="soft-icon"><img src="icons/${sw.icon}.svg" width="34" height="34" alt=""></div>
       <div class="soft-info">

@@ -307,17 +307,37 @@ type Task struct {
 	StartedAt int64  `json:"started_at"`
 }
 
+// sdkTypeByID maps store software to the SDK runtime type that provides an
+// equivalent user-space install (project-scoped, not on system PATH).
+var sdkTypeByID = map[string]string{
+	"nginx":   "html",
+	"python3": "python",
+	"nodejs":  "node",
+	"golang":  "go",
+	"openjdk": "java",
+}
+
 // Manager holds package-manager state and running tasks.
 type Manager struct {
 	PM    string
 	mu    sync.Mutex
 	tasks map[string]*Task
 	cache map[string]statusCache
+	// sdkVers returns installed SDK versions for a runtime type ("node" →
+	// ["v22.14.0", ...]). Injected by the API layer; nil = SDK unaware.
+	sdkVers func(typ string) []string
+}
+
+// SetSDKVersions wires an SDK installed-version lookup (sdk.Manager.Installed)
+// so the store can reflect project-scoped runtimes alongside system packages.
+func (m *Manager) SetSDKVersions(fn func(typ string) []string) {
+	m.sdkVers = fn
 }
 
 type statusCache struct {
 	installed bool
 	version   string
+	sdkVer    string
 	ts        time.Time
 }
 
@@ -357,7 +377,7 @@ func find(id string) *Software {
 func (m *Manager) List() []map[string]interface{} {
 	out := make([]map[string]interface{}, 0, len(Catalog))
 	for _, sw := range Catalog {
-		installed, version := m.status(sw)
+		installed, version, sdkVer := m.status(sw)
 		m.mu.Lock()
 		t := m.tasks[sw.ID]
 		var ts interface{}
@@ -371,7 +391,8 @@ func (m *Manager) List() []map[string]interface{} {
 		out = append(out, map[string]interface{}{
 			"id": sw.ID, "name": sw.Name, "desc": sw.Desc, "icon": sw.Icon,
 			"installed": installed, "version": version, "pm": m.PM,
-			"task": ts,
+			"sdk_version": sdkVer,
+			"task":        ts,
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i]["name"].(string) < out[j]["name"].(string) })
@@ -379,12 +400,15 @@ func (m *Manager) List() []map[string]interface{} {
 }
 
 // status reports whether the software is installed (binary probe), with a
-// short cache to avoid spawning --version on every poll.
-func (m *Manager) status(sw Software) (bool, string) {
+// short cache to avoid spawning --version on every poll. Also reports the
+// newest SDK-managed version when the software maps to a downloadable
+// runtime type — SDK installs live outside system PATH so the binary probe
+// alone would report "not installed" and invite a duplicate system install.
+func (m *Manager) status(sw Software) (bool, string, string) {
 	m.mu.Lock()
 	if c, ok := m.cache[sw.ID]; ok && time.Since(c.ts) < statusTTL {
 		m.mu.Unlock()
-		return c.installed, c.version
+		return c.installed, c.version, c.sdkVer
 	}
 	m.mu.Unlock()
 
@@ -404,10 +428,18 @@ func (m *Manager) status(sw Software) (bool, string) {
 			}
 		}
 	}
+	sdkVer := ""
+	if m.sdkVers != nil {
+		if typ, ok := sdkTypeByID[sw.ID]; ok {
+			if vs := m.sdkVers(typ); len(vs) > 0 {
+				sdkVer = vs[0] // Installed() returns newest-first
+			}
+		}
+	}
 	m.mu.Lock()
-	m.cache[sw.ID] = statusCache{installed, version, time.Now()}
+	m.cache[sw.ID] = statusCache{installed, version, sdkVer, time.Now()}
 	m.mu.Unlock()
-	return installed, version
+	return installed, version, sdkVer
 }
 
 func probeVersion(bin string) string {
