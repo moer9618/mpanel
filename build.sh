@@ -19,7 +19,9 @@ GOARCH="${4:-$(go env GOARCH)}"
 OUT="${OUT:-panel}"
 
 export CGO_ENABLED=0
-GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath \
+# -buildvcs=false: 跳过 VCS 戳记——项目目录含 root 属主文件时，
+# IDE/其他用户环境下 git status 会报 dubious ownership (exit 128)
+GOOS="$GOOS" GOARCH="$GOARCH" go build -buildvcs=false -trimpath \
   -ldflags "-s -w -X panel/internal/api.PanelVersion=$VERSION" \
   -o "$OUT" .
 
