@@ -82,6 +82,7 @@ const I18N = {
     '使用': 'Use', '日志': 'Log', '属性': 'Info', '备份': 'Backup',
     '运行中': 'Running', '已停止': 'Stopped', '未安装': 'Not Installed',
     '已安装': 'Installed', '已安装（SDK）': 'Installed (SDK)', '安装系统版': 'Install System Package',
+    '未运行': 'Not Running',
     'SDK 运行时': 'SDK Runtime', '项目级运行时': 'Project Runtime', '配置': 'Configure',
     '全局 nginx 服务': 'Global nginx Service',
     '该软件通过项目 SDK 安装，仅注入对应项目进程的 PATH，不是系统级服务——运行/重启请在「项目管理」中操作使用它的项目。': 'Installed via project SDK; only injected into the PATH of projects using it, not a system service — start/stop it from "Projects" for the projects that use it.',

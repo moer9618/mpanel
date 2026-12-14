@@ -437,7 +437,7 @@ const DashboardPage = {
   },
   // 软件 id → 管理页面
   SOFT_PAGE: { mysql: 'dbs', mariadb: 'dbs', redis: 'dbs' },
-  // 软件 id → systemd 单元候选（用于管理弹窗的服务控制）
+  // 软件 id → systemd 单元候选（用于管理弹窗的服务控制与运行状态判断）
   SOFT_UNITS: {
     nginx: ['nginx'], apache: ['apache2', 'httpd'], caddy: ['caddy'], haproxy: ['haproxy'],
     mysql: ['mysql', 'mariadb', 'mysqld', 'mariadbd'], mariadb: ['mariadb', 'mysql', 'mariadbd', 'mysqld'],
@@ -446,22 +446,30 @@ const DashboardPage = {
     etcd: ['etcd'], pgbouncer: ['pgbouncer'], zookeeper: ['zookeeper'], mosquitto: ['mosquitto'],
     tomcat: ['tomcat'], docker: ['docker', 'docker.socket', 'containerd'],
     'openssh-server': ['ssh', 'sshd'], openssh: ['ssh', 'sshd'], supervisor: ['supervisor'],
+    php: ['php-fpm', 'php8.4-fpm', 'php8.3-fpm', 'php8.2-fpm', 'php8.1-fpm', 'php8.0-fpm', 'php7.4-fpm'],
+  },
+  // 软件 id → 守护进程名候选（进程名探测，覆盖无端口/端口共用的服务）
+  SOFT_PROCS: {
+    docker: ['dockerd'], supervisor: ['supervisord'], php: ['php-fpm'],
+    postgresql: ['postgres'], mongodb: ['mongod'],
   },
 
   async loadSoftwares() {
     if (this._softTs && Date.now() - this._softTs < 15000) return; // 15s 节流
     this._softTs = Date.now();
     try {
-      const [sw, ports, procs] = await Promise.all([
+      const [sw, ports, procs, svcs] = await Promise.all([
         API.get('/softwares'),
         API.get('/sec/ports').catch(() => null),
         API.get('/processes').catch(() => []),
+        API.get('/services').catch(() => []),
       ]);
       this._softList = sw.softwares || [];
       const raw = (ports && (ports.ports || ports)) || [];
       this._listenPorts = new Set(raw.map(p => (typeof p === 'number' ? p : p.port)));
       // 进程名集合：MySQL/MariaDB 共用 3306 端口，需按进程名区分
       this._procNames = new Set((procs || []).map(p => p.name));
+      this._services = svcs || [];
       this.renderSoftwares();
     } catch (e) { /* keep polling */ }
   },
@@ -473,6 +481,51 @@ const DashboardPage = {
       return (this._softList || []).filter(s => s.installed || s.sdk_version).slice(0, 6).map(s => s.id);
     }
     try { return JSON.parse(raw); } catch (e) { return []; }
+  },
+
+  // 按 SOFT_UNITS 候选在 systemd 服务列表中找对应 unit
+  findSoftUnit(sw, list) {
+    const cands = this.SOFT_UNITS[sw.id];
+    if (!cands || !cands.length) return null;
+    const svcs = list || this._services || [];
+    return svcs.find(s => cands.includes(s.name) || cands.some(c => s.name === c || s.name.startsWith(c + '.'))) || null;
+  },
+
+  // 该软件是否有"运行中/未运行"语义（服务类）；CLI 工具与 SDK 工具链没有守护进程概念
+  softIsService(sw) {
+    return (this.SOFT_PORTS[sw.id] || []).length > 0 ||
+      !!(this.SOFT_UNITS[sw.id] || []).length ||
+      !!(this.SOFT_PROCS[sw.id] || []).length;
+  },
+
+  // 综合判断软件是否在运行：端口监听 > 进程名 > systemd 单元激活
+  softRunning(sw) {
+    if (sw.id === 'mysql') return !!(this._procNames && this._procNames.has('mysqld'));
+    if (sw.id === 'mariadb') return !!(this._procNames && this._procNames.has('mariadbd'));
+    const ports = this.SOFT_PORTS[sw.id] || [];
+    if (ports.length && ports.some(p => this._listenPorts && this._listenPorts.has(p))) return true;
+    const pc = this.SOFT_PROCS[sw.id] || [];
+    if (pc.length && this._procNames) {
+      for (const n of pc) {
+        for (const p of this._procNames) {
+          if (p === n || p.startsWith(n)) return true;
+        }
+      }
+    }
+    const unit = this.findSoftUnit(sw);
+    return !!(unit && unit.active === 'active');
+  },
+
+  // 卡片/弹窗共用的状态 pill
+  softStatusPill(sw, running) {
+    if (!this.softIsService(sw)) {
+      return sw.sdk_version && !sw.installed
+        ? '<span class="pill info" title="由项目 SDK 提供，仅服务项目进程">已安装（SDK）</span>'
+        : '<span class="pill muted">已安装</span>';
+    }
+    return running
+      ? '<span class="pill ok">运行中</span>'
+      : '<span class="pill warn">未运行</span>';
   },
 
   renderSoftwares() {
@@ -495,16 +548,8 @@ const DashboardPage = {
       return;
     }
     el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px">` + items.map(sw => {
-      const ports = this.SOFT_PORTS[sw.id] || [];
-      let running = ports.length > 0 && ports.some(p => this._listenPorts && this._listenPorts.has(p));
-      // mysql/mariadb 同端口同 unit 别名：按守护进程名精确区分
-      if (sw.id === 'mysql') running = !!(this._procNames && this._procNames.has('mysqld'));
-      else if (sw.id === 'mariadb') running = !!(this._procNames && this._procNames.has('mariadbd'));
-      const status = !ports.length
-        ? '<span class="pill muted">已安装</span>'
-        : running
-          ? '<span class="pill ok">运行中</span>'
-          : '<span class="pill warn">未运行</span>';
+      const running = this.softIsService(sw) && this.softRunning(sw);
+      const status = this.softStatusPill(sw, running);
       return `<div class="dash-soft-card" data-sw="${esc(sw.id)}">
         <img src="icons/${esc(sw.icon)}.svg" width="48" height="48" alt="">
         <div class="dash-soft-name">${esc(sw.name)}</div>
@@ -563,19 +608,18 @@ const DashboardPage = {
 
     let unit = null, running = false, sdkCtx = null;
     try {
-      const [svcs, ports] = await Promise.all([
+      const [svcs, ports, procs] = await Promise.all([
         API.get('/services').catch(() => []),
         API.get('/sec/ports').catch(() => null),
+        API.get('/processes').catch(() => []),
       ]);
-      const cands = this.SOFT_UNITS[sw.id] || [sw.id];
       const list = svcs || [];
-      unit = list.find(s => cands.includes(s.name)) ||
-        list.find(s => cands.some(c => s.name === c || s.name.startsWith(c + '.')));
-      const plist = (ports && (ports.ports || ports)) || [];
-      const ps = new Set(plist.map(p => (typeof p === 'number' ? p : p.port)));
-      running = (this.SOFT_PORTS[sw.id] || []).some(p => ps.has(p));
-      if (sw.id === 'mysql') running = !!(this._procNames && this._procNames.has('mysqld'));
-      else if (sw.id === 'mariadb') running = !!(this._procNames && this._procNames.has('mariadbd'));
+      this._services = list;
+      const raw = (ports && (ports.ports || ports)) || [];
+      this._listenPorts = new Set(raw.map(p => (typeof p === 'number' ? p : p.port)));
+      this._procNames = new Set((procs || []).map(p => p.name));
+      unit = this.findSoftUnit(sw, list);
+      running = this.softRunning(sw);
       // SDK 运行时（可与系统安装并存）：拉取 SDK 版本、nginx 全局服务状态
       if (sw.sdk_version && sw.sdk_type) {
         const [info, ngx] = await Promise.all([
@@ -589,14 +633,10 @@ const DashboardPage = {
   },
 
   renderSoftModal(wrap, sw, unit, running, sdkCtx) {
-    const ports = this.SOFT_PORTS[sw.id] || [];
     const hasSDK = !!sw.sdk_version;
-    const sdkOnly = !sw.installed && hasSDK;
-    const status = sdkOnly
-      ? (running ? '<span class="pill ok">运行中</span>' : '<span class="pill info">已安装（SDK）</span>')
-      : !ports.length
-        ? '<span class="pill muted">已安装</span>'
-        : running ? '<span class="pill ok">运行中</span>' : '<span class="pill warn">未运行</span>';
+    // SDK nginx 的全局守护进程状态也计入运行判断
+    const effRunning = running || !!(sdkCtx && sdkCtx.nginx && sdkCtx.nginx.running);
+    const status = this.softStatusPill(sw, effRunning);
     // 系统服务段：找到 unit 显示控制；没找到且无 SDK 时才提示缺失
     let svcHtml = '';
     if (unit) {
@@ -610,7 +650,7 @@ const DashboardPage = {
           <button class="btn btn-sm" data-sact="restart">重启</button>
           <button class="btn btn-sm" data-sact="reload">重载</button>
         </div></div>`;
-    } else if (!hasSDK) {
+    } else if (!hasSDK && this.softIsService(sw)) {
       svcHtml = '<div class="muted" style="padding:10px 0">未找到对应的 systemd 服务（可能未作为服务安装）</div>';
     }
     // SDK 段：凡是存在 SDK 安装就展示（与系统安装并存时两者都显示）
@@ -667,8 +707,11 @@ const DashboardPage = {
         } catch (e) { toast(e.message, false); }
         b.disabled = false;
         const svcs = await API.get('/services').catch(() => []);
+        this._services = svcs || [];
+        running = this.softRunning(sw);
         const u2 = (svcs || []).find(s => s.name === unit.name);
-        if (u2) { unit = u2; this.renderSoftModal(wrap, sw, unit, running, sdkCtx); }
+        if (u2) unit = u2;
+        this.renderSoftModal(wrap, sw, unit, running, sdkCtx);
       };
     });
     // 全局 nginx 服务控制（SDK nginx 的 80/443 守护进程）
