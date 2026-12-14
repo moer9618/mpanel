@@ -334,6 +334,17 @@ func (m *Manager) SetSDKVersions(fn func(typ string) []string) {
 	m.sdkVers = fn
 }
 
+// SoftIDForSDKType returns the catalog ID of the store software backed by
+// the given SDK runtime type (reverse of sdkTypeByID), "" if none.
+func SoftIDForSDKType(typ string) string {
+	for id, t := range sdkTypeByID {
+		if t == typ {
+			return id
+		}
+	}
+	return ""
+}
+
 type statusCache struct {
 	installed bool
 	version   string

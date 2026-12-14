@@ -1,8 +1,12 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
+	"time"
+
+	"panel/internal/soft"
 )
 
 func (s *Server) handleSDKList(w http.ResponseWriter, r *http.Request) {
@@ -28,7 +32,37 @@ func (s *Server) handleSDKDownload(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	// 同步注册软件商店任务：SDK 下载安装日志在商店"日志"入口同样可见，
+	// 商店卡片也会显示"安装中"状态（与 docker 官方脚本安装同一机制）
+	if softID := soft.SoftIDForSDKType(req.Type); softID != "" {
+		if w, f, err := s.soft.StartExternalTask(softID, "install"); err == nil {
+			go s.mirrorSDKLog(req.Type, req.Version, w, f)
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "started"})
+}
+
+// mirrorSDKLog forwards an SDK download's output into the registered store
+// task until the SDK task finishes, keeping the store log view in sync.
+func (s *Server) mirrorSDKLog(typ, ver string, write func(string), finish func(error)) {
+	sent := 0
+	// 上限略大于 sdk 下载超时（15min），防止任务状态异常时空转
+	for i := 0; i < 20*60; i++ {
+		if out, err := s.sdk.Log(typ, ver); err == nil && len(out) > sent {
+			write(out[sent:])
+			sent = len(out)
+		}
+		switch s.sdk.Status(typ, ver) {
+		case "done":
+			finish(nil)
+			return
+		case "error":
+			finish(fmt.Errorf("SDK 下载安装失败"))
+			return
+		}
+		time.Sleep(time.Second)
+	}
+	finish(fmt.Errorf("日志同步超时"))
 }
 
 func (s *Server) handleSDKDelete(w http.ResponseWriter, r *http.Request) {

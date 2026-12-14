@@ -193,6 +193,25 @@ func TestDeleteValidation(t *testing.T) {
 	}
 }
 
+func TestStatus(t *testing.T) {
+	m := New(t.TempDir())
+	if st := m.Status("node", "1.0"); st != "" {
+		t.Errorf("missing task status = %q", st)
+	}
+	m.tasks["node/1.0"] = &task{status: "running"}
+	if st := m.Status("node", "1.0"); st != "running" {
+		t.Errorf("status = %q", st)
+	}
+	m.tasks["node/1.0"].status = "done"
+	if st := m.Status("node", "1.0"); st != "done" {
+		t.Errorf("status = %q", st)
+	}
+	// 相邻 key 不应串扰
+	if st := m.Status("node", "2.0"); st != "" {
+		t.Errorf("other version status = %q", st)
+	}
+}
+
 func TestLogMissing(t *testing.T) {
 	m := New(t.TempDir())
 	if _, err := m.Log("node", "1.0"); err == nil {

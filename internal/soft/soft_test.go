@@ -224,6 +224,21 @@ func TestStatusUninstalled(t *testing.T) {
 	}
 }
 
+func TestSoftIDForSDKType(t *testing.T) {
+	cases := map[string]string{
+		"html": "nginx", "python": "python3", "node": "nodejs",
+		"go": "golang", "java": "openjdk",
+	}
+	for typ, want := range cases {
+		if got := SoftIDForSDKType(typ); got != want {
+			t.Errorf("SoftIDForSDKType(%q) = %q, want %q", typ, got, want)
+		}
+	}
+	if got := SoftIDForSDKType("rust"); got != "" {
+		t.Errorf("unmapped type should give empty, got %q", got)
+	}
+}
+
 func TestStatusSDKVersion(t *testing.T) {
 	m := New()
 	m.SetSDKVersions(func(typ string) []string {

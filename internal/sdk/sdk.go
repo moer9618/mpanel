@@ -640,6 +640,17 @@ func (m *Manager) Delete(typ, ver string) error {
 	return os.RemoveAll(m.dir(typ, ver))
 }
 
+// Status returns the download task state for type/version
+// ("running"|"done"|"error"), "" if no such task exists.
+func (m *Manager) Status(typ, ver string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if t := m.tasks[typ+"/"+ver]; t != nil {
+		return t.status
+	}
+	return ""
+}
+
 // Log returns the tail of a download task.
 func (m *Manager) Log(typ, ver string) (string, error) {
 	key := typ + "/" + ver
