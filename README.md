@@ -128,7 +128,7 @@ node --check web/js/*.js # 前端语法检查
 
 ## 致谢
 
-感谢 [Devin](https://devin.ai)（Cognition AI）提供的免费 AI 编程模型，
+感谢 <a href="https://devin.ai" target="_blank" rel="noopener noreferrer">Devin</a>（Cognition AI）提供的免费 AI 编程模型，
 让每一位开发者都能以更低的成本、更高的效率把想法变成可运行的软件。
 本项目绝大部分代码由 AI 编程助手在 SWE-2 Flash 模型下辅助生成，
 人类开发者负责需求定义、方案决策与质量把关。
