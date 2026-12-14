@@ -2,6 +2,10 @@
 
 Go 后端 + 原生 HTML/CSS/JS 前端（无框架、无构建步骤），单二进制部署，适配主流 Linux 发行版：Debian/Ubuntu（apt）、Rocky/AlmaLinux/CentOS/Fedora（dnf/yum）、Alpine（apk）。
 
+![登录界面](docs/login.png)
+
+![仪表盘](docs/dashboard.png)
+
 ## 功能
 
 ### 系统监控
